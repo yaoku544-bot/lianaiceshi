@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>REACTION ARCHIVE | 暧昧关系深度审计</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700;900&family=ZCOOL+XiaoWei&family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ink: #111111;
+            --bordeaux: #8E2323; /* 勃艮第深红 */
+            --paper: #F3F0E9;
+            --gray-bg: #EAEAEA;
+            --warning-bg: #F5E6E6;
+            --dark-bg: #0A0A0A;
+            --border: 1.2px solid var(--ink);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body { 
+            font-family: 'Noto Serif SC', serif; 
+            color: var(--ink); 
+            line-height: 1.8; 
+            background: var(--paper); 
+            transition: background 1s cubic-bezier(0.25, 1, 0.5, 1);
+            overflow-x: hidden;
+        }
+
+        /* 顶部进度条 */
+        .top-nav { position: fixed; top: 0; width: 100%; height: 3px; background: rgba(0,0,0,0.05); z-index: 2000; }
+        .progress-fill { height: 100%; background: var(--bordeaux); width: 0%; transition: 0.4s; }
+
+        /* 全局页脚跑马灯 */
+        .global-marquee {
+            position: fixed; bottom: 0; left: 0; width: 100%; height: 20px;
+            background: var(--bordeaux); color: var(--paper);
+            display: flex; align-items: center; z-index: 1000;
+            border-top: var(--border); overflow: hidden;
+        }
+        .marquee-track { display: flex; white-space: nowrap; animation: scroll 40s linear infinite; }
+        .marquee-item { font-family: 'Space Grotesk', sans-serif; font-weight: 900; font-size: 9px; letter-spacing: 2px; padding: 0 30px; opacity: 0.8; }
+        @keyframes scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+        /* 布局容器 */
+        #app { width: 100%; max-width: 540px; margin: 0 auto; min-height: 100vh; position: relative; border-left: 1px solid rgba(0,0,0,0.05); border-right: 1px solid rgba(0,0,0,0.05); }
+        .page { display: none; width: 100%; padding: 12vw 6vw 35vw 6vw; }
+        .page.active { display: block; animation: pageFade 0.7s ease-out; }
+        @keyframes pageFade { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 标题与排版 */
+        .title-huge { font-family: 'Space Grotesk', sans-serif; font-size: 11vw; line-height: 1.05; font-weight: 900; color: var(--bordeaux); margin-bottom: 6vw; letter-spacing: -1px; }
+        .font-display { font-family: 'ZCOOL XiaoWei', serif; font-weight: normal !important; }
+        .tag { font-family: 'JetBrains Mono', monospace; font-size: 10px; background: var(--ink); color: #fff; padding: 2px 6px; display: inline-block; margin-bottom: 4vw; letter-spacing: 1px; }
+
+        /* 核心卡片与按钮 */
+        .card { background: rgba(255,255,255,0.7); border: var(--border); padding: 6vw; margin-bottom: 6vw; box-shadow: 4px 4px 0 rgba(0,0,0,0.05); }
+        .btn { 
+            background: var(--ink); color: #fff; border: none; width: 100%; padding: 4.5vw; 
+            font-family: 'Space Grotesk', sans-serif; font-weight: 700; text-transform: uppercase; font-size: 4vw;
+            cursor: pointer; transition: 0.3s; margin-bottom: 4vw;
+        }
+        .btn:active { background: var(--bordeaux); transform: scale(0.98); }
+        .btn-outline { background: transparent; color: var(--ink); border: var(--border); }
+        .btn:disabled { opacity: 0.2; }
+
+        /* 选项 */
+        .opt { border: 1px solid rgba(0,0,0,0.1); background: #fff; padding: 4.5vw; margin-bottom: 3vw; cursor: pointer; display: flex; align-items: center; border-radius: 4px; font-weight: bold; }
+        .opt.selected { border: 2.5px solid var(--bordeaux); background: rgba(142,35,35,0.03); color: var(--bordeaux); }
+        .opt::before { content: ''; width: 14px; height: 14px; border: 1px solid var(--ink); border-radius: 50%; margin-right: 4vw; flex-shrink: 0; }
+        .opt.selected::before { background: var(--bordeaux); box-shadow: inset 0 0 0 3px #fff; }
+
+        /* 打钩清单交互 */
+        .check-item { display: flex; align-items: flex-start; gap: 4vw; padding: 3.5vw; cursor: pointer; border-radius: 4px; transition: 0.2s; }
+        .check-box { width: 22px; height: 22px; border: 2.2px solid var(--ink); flex-shrink: 0; position: relative; margin-top: 1vw; }
+        .check-item.active .check-box { background: var(--bordeaux); border-color: var(--bordeaux); }
+        .check-item.active .check-box::after { content: '✓'; color: #fff; position: absolute; left: 4px; top: -2px; font-weight: 900; }
+        .check-item.active p { color: var(--bordeaux); font-weight: 900; }
+
+        /* 手风琴场景 */
+        .accordion-item { border-bottom: 1px solid rgba(0,0,0,0.1); }
+        .acc-header { padding: 5vw 0; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: 900; font-size: 4.5vw; }
+        .acc-header::after { content: '+'; font-family: 'JetBrains Mono'; font-size: 5vw; transition: 0.3s; }
+        .accordion-item.open .acc-header::after { content: '-'; transform: rotate(90deg); }
+        .acc-content { max-height: 0; overflow: hidden; transition: max-height 0.4s ease; }
+        .accordion-item.open .acc-content { max-height: 1500px; padding-bottom: 6vw; }
+        .tone-block { margin-top: 4vw; padding: 4vw; border-left: 3.5px solid var(--bordeaux); background: #fff; }
+        .tone-tag { font-family: 'JetBrains Mono'; font-size: 10px; color: var(--bordeaux); display: block; margin-bottom: 1vw; font-weight: bold; }
+        .font-spoken { font-family: system-ui, "PingFang SC", "Noto Sans SC", sans-serif; }
+
+        /* 结果页特化 */
+        .score-display { font-family: 'Space Grotesk', sans-serif; font-size: 25vw; line-height: 0.8; font-weight: 200; color: rgba(142,35,35,0.4); margin: 6vw 0; }
+        .blur-reveal { filter: blur(12px); opacity: 0; transition: 1.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+        .blur-reveal.show { filter: blur(0); opacity: 1; }
+        
+        /* 页面背景色控制 */
+        body.bg-paper { background: var(--paper); color: var(--ink); }
+        body.bg-warning { background: var(--warning-bg); color: var(--ink); }
+        body.bg-dark { background: var(--dark-bg); color: #fff; }
+        body.bg-dark .card { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.2); }
+        body.bg-dark .btn-outline { color: #fff; border-color: #fff; }
+        body.bg-gray { background: var(--gray-bg); color: var(--ink); }
+
+        .highlight-line { border-bottom: 2px solid var(--bordeaux); font-weight: bold; padding: 0 4px; }
+        canvas { width: 100%; height: auto; margin-top: 4vw; }
+
+        /* 新增：时间线与特殊卡片样式 */
+        .timeline { position: relative; padding-left: 6vw; margin-top: 4vw; }
+        .timeline::before { content: ''; position: absolute; left: 0; top: 2vw; bottom: 0; width: 3px; background: rgba(142,35,35,0.2); }
+        .tl-item { position: relative; margin-bottom: 6vw; }
+        .tl-item::before { content: ''; position: absolute; left: -6vw; top: 1.5vw; width: 14px; height: 14px; background: var(--bordeaux); border-radius: 50%; transform: translateX(-4px); box-shadow: 0 0 0 4px rgba(142,35,35,0.15); }
+        .tl-day { font-family: 'JetBrains Mono'; font-size: 12px; background: var(--bordeaux); color: #fff; padding: 1px 8px; display: inline-block; border-radius: 2px; font-weight: bold; margin-bottom: 1vw; }
+        
+        .card-warning { background: #FFF3F3; border-left: 4px solid #D32F2F; padding: 4vw; margin-bottom: 4vw; border-radius: 0 4px 4px 0; }
+        .card-success { background: #F1F8E9; border-left: 4px solid #388E3C; padding: 4vw; margin-bottom: 4vw; border-radius: 0 4px 4px 0; }
+
+        /* ==================== 响应式适配 ==================== */
+        /* 电脑端 (> 768px) */
+        @media screen and (min-width: 769px) {
+            #app { 
+                max-width: 800px; 
+                border-left: 1px solid rgba(0,0,0,0.08); 
+                border-right: 1px solid rgba(0,0,0,0.08);
+                box-shadow: 0 0 60px rgba(0,0,0,0.06);
+            }
+            .page { padding: 80px 60px 120px 60px; }
+            .title-huge { font-size: 72px; margin-bottom: 30px; }
+            .card { padding: 40px; margin-bottom: 30px; }
+            .btn { padding: 20px; font-size: 16px; margin-bottom: 20px; }
+            .opt { padding: 20px; margin-bottom: 12px; font-size: 16px; }
+            .opt::before { margin-right: 16px; }
+            .check-item { padding: 16px; gap: 16px; }
+            .check-box { margin-top: 2px; }
+            .acc-header { padding: 20px 0; font-size: 18px; }
+            .acc-header::after { font-size: 20px; }
+            .score-display { font-size: 180px; margin: 30px 0; }
+            .tag { font-size: 12px; padding: 4px 10px; margin-bottom: 20px; }
+            .timeline { padding-left: 30px; margin-top: 20px; }
+            .tl-item { margin-bottom: 24px; }
+            .tl-item::before { left: -30px; top: 6px; }
+            .tl-day { font-size: 12px; margin-bottom: 4px; }
+            .card-warning, .card-success { padding: 20px; margin-bottom: 20px; }
+            canvas { max-width: 400px; margin: 20px auto; display: block; }
+        }
+
+        /* 平板端 (481px - 768px) */
+        @media screen and (min-width: 481px) and (max-width: 768px) {
+            #app { max-width: 100%; }
+            .page { padding: 60px 40px 100px 40px; }
+            .title-huge { font-size: 48px; margin-bottom: 24px; }
+            .card { padding: 30px; margin-bottom: 24px; }
+            .btn { padding: 18px; font-size: 15px; }
+            .opt { padding: 18px; margin-bottom: 12px; }
+            .score-display { font-size: 120px; }
+        }
+
+        /* 手机端 (<= 480px) - 保持原有 vw 单位 */
+        @media screen and (max-width: 480px) {
+            #app { max-width: 100%; }
+            /* 保持原有的 vw 单位设计 */
+        }
+
+        /* 超小屏幕优化 */
+        @media screen and (max-width: 360px) {
+            .page { padding: 10vw 5vw 30vw 5vw; }
+            .title-huge { font-size: 14vw; }
+        }
+
+        /* 横屏模式优化 */
+        @media screen and (max-height: 500px) and (orientation: landscape) {
+            .page { padding-top: 60px; }
+            .title-huge { font-size: 8vw; }
+            .score-display { font-size: 20vw; }
+        }
+    </style>
+</head>
+<body class="bg-paper">
+
+<div id="app">
+    <div class="top-nav"><div class="progress-fill" id="progressBar"></div></div>
+
+    <div class="page active" id="p1" data-bg="bg-paper">
+        <span class="tag">VOL.01 // SYSTEM_DECODE</span>
+        <h1 class="title-huge" style="margin-bottom: 2vw;">REACTION<br>ARCHIVE</h1>
+        <p class="font-display" style="font-size: 7vw; margin-bottom: 5vw; letter-spacing: 2px;">暧昧关系审计报告</p>
+        <p style="font-size: 3.8vw; font-weight: bold; opacity: 0.7; margin-bottom: 12vw;">25个行为切片 · 5重维度剖析 · 深度主权回归</p>
+        <div class="card" style="border-style: dashed; background: transparent;">
+            <p style="font-size: 3.5vw; font-weight: bold; text-align: center;">预计用时 5 分钟 / 拒绝情绪噪音，只看行为数据</p>
+        </div>
+        <button class="btn" onclick="next(2)">进入审计流程 [START]</button>
+    </div>
+
+    <div class="page" id="p2" data-bg="bg-warning">
+        <h2 class="font-display" style="font-size: 9vw; margin-bottom: 6vw;">Warning.</h2>
+        <p style="font-size:5.5vw; font-weight:900; line-height:1.6; margin-bottom:8vw; border-left:4px solid var(--bordeaux); padding-left:4vw;">这个测试不是帮你猜 TA 爱不爱你。是帮你夺回"关系解释权"和"决策权"。</p>
+        <div class="card" style="margin-bottom:8vw;">
+            <p style="font-weight:900; font-size:4.5vw; margin-bottom:4vw;">本报告的三层解析：</p>
+            <p style="font-size:4vw; margin-bottom:3vw;"><span style="font-family: 'JetBrains Mono'; color: var(--bordeaux); font-weight: bold;">Layer 1 — 看见事实</span>（你们之间发生了什么）</p>
+            <p style="font-size:4vw; margin-bottom:3vw;"><span style="font-family: 'JetBrains Mono'; color: var(--bordeaux); font-weight: bold;">Layer 2 — 理解机制</span>（为什么会这样）</p>
+            <p style="font-size:4vw;"><span style="font-family: 'JetBrains Mono'; color: var(--bordeaux); font-weight: bold;">Layer 3 — 主权决策</span>（你接下来怎么做）</p>
+        </div>
+        <div class="tag" style="background: var(--bordeaux);">认知清洗：避开 5 大误区</div>
+        <div id="biasesContainer"></div>
+        <button class="btn" onclick="next(3)">认知已清理，开始答题</button>
+    </div>
+
+    <div id="qZone"></div>
+
+    <div class="page" id="p8" data-bg="bg-dark" style="text-align: center; padding-top: 35vh;">
+        <h1 class="font-display" style="font-size: 10vw; letter-spacing: 2vw; color: var(--bordeaux); animation: pulse 1.5s infinite;">解析中</h1>
+        <p style="font-family: 'JetBrains Mono'; font-size: 10px; opacity: 0.4; margin-top: 4vw;">MATCHING RELATIONSHIP DNA...</p>
+    </div>
+
+    <div class="page" id="p9" data-bg="bg-dark">
+        <div style="text-align: center;">
+            <span class="tag" style="background: var(--bordeaux);">RESULT DECODED</span>
+            <div class="score-display" id="scoreNum">00</div>
+            <h2 id="stageName" style="font-family: 'Noto Serif SC', serif; font-size: 11vw; font-weight: 900; color: #fff; margin-bottom: 2vw;">[解码中]</h2>
+            <p id="scoreRange" style="font-family: 'JetBrains Mono'; font-size: 10px; letter-spacing: 2px; opacity: 0.4; color: #fff;"></p>
+        </div>
+        <div class="card blur-reveal" id="quoteCard">
+            <p id="stageQuote" style="font-size: 6.5vw; font-weight: 900; line-height: 1.4; text-align: center; color: #fff;"></p>
+        </div>
+        <div id="dimBars" style="margin-top: 10vw;"></div>
+        <button class="btn" style="background: var(--bordeaux); margin-top: 12vw;" onclick="next(10)">查看深度解构档案</button>
+    </div>
+
+    <div class="page" id="p10" data-bg="bg-paper">
+        <h2 class="title-huge" style="font-size: 11vw;">Reality.</h2>
+        <div id="realityContent"></div>
+        <div style="margin: 10vw 0 6vw; border-top: 2px solid #111; padding-top: 6vw;">
+            <h3 class="font-display" style="font-size: 7vw; margin-bottom: 4vw;">✅ 阶段确诊清单</h3>
+            <div id="checkItems"></div>
+            <div class="card" id="checkFeedback" style="border-style: dashed; margin-top: 4vw; text-align: center; min-height: 25vw; display: flex; align-items: center; justify-content: center;">
+                <p style="opacity: 0.4; font-weight: bold;">点击上方条目核对现状...</p>
+            </div>
+        </div>
+        <button class="btn" onclick="next(11)">进行结构审计 [AUDIT]</button>
+    </div>
+
+    <div class="page" id="p11" data-bg="bg-gray">
+        <h2 class="title-huge" style="font-size: 11vw;">Audit.</h2>
+        <div id="imbSpecial"></div>
+        <button class="btn" style="margin-top: 10vw; background: var(--bordeaux);" onclick="next(12)">获取行动手册 [TACTIC]</button>
+    </div>
+
+    <div class="page" id="p12" data-bg="bg-paper">
+        <h2 class="title-huge" style="color: var(--bordeaux);">Action.</h2>
+        <div id="actionHeader"></div>
+        
+        <div style="margin-top: 12vw;">
+        <div id="scenariosZone"></div>
+        </div>
+
+        <div id="actionFooter" style="margin-top: 10vw;"></div>
+        <button class="btn" onclick="next(13)">进行主权回看 [REFLECT]</button>
+    </div>
+
+    <div class="page" id="p13" data-bg="bg-gray">
+        <h2 class="title-huge">Reflect.</h2>
+        <div class="card" style="background: var(--dark-bg); color: #fff;">
+            <p class="font-display" style="color: var(--bordeaux); font-size: 6vw; margin-bottom: 2vw;">🪞 REACTION ARCHIVE 视角翻转</p>
+            <p class="font-spoken" id="sisTalkContent" style="font-size: 3.8vw; line-height: 1.8; opacity: 0.9;"></p>
+        </div>
+        <div id="reflectList"></div>
+        
+        <div style="margin-top: 15vw; border-top: 3px solid var(--bordeaux); padding-top: 8vw;">
+            <h2 class="font-display" style="font-size: 9vw; color: var(--bordeaux); margin-bottom: 4vw;">🚩 红旗数据库</h2>
+            <p style="font-size: 3.2vw; font-weight: bold; opacity: 0.6; margin-bottom: 6vw;">勾选你经历过的行为，评估风险等级：</p>
+            <div id="flagZone"></div>
+            <div class="card" id="flagResult" style="background: var(--ink); color: #fff; text-align: center; margin-top: 6vw;">
+                <p style="opacity: 0.5;">点击红旗进行审核...</p>
+            </div>
+        </div>
+        <button class="btn" onclick="next(14)" style="margin-top: 8vw;">获取 30 天重建计划</button>
+    </div>
+
+    <div class="page" id="p14" data-bg="bg-dark">
+        <h2 class="title-huge" style="font-size: 12vw;">30 Days.</h2>
+        <p style="font-size: 4vw; opacity: 0.8; margin-bottom: 8vw;">主权重建计划：将重心从 TA 转回你自己</p>
+        <div id="plan30Zone"></div>
+        <button class="btn" style="background: var(--bordeaux); margin-top: 10vw;" onclick="next(15)">生成最终 DNA 档案</button>
+    </div>
+
+    <div class="page" id="p15" data-bg="bg-paper">
+        <div class="card" style="background: var(--dark-bg); padding: 0; border: none; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);">
+            <div style="background: #222; padding: 4vw; display: flex; justify-content: space-between; font-family: 'JetBrains Mono'; font-size: 10px;">
+                <span style="color: var(--bordeaux);">EMOTIONAL ARCHIVE // 2026</span>
+                <span id="finalDate"></span>
+            </div>
+            <div style="padding: 8vw;">
+                <p style="font-family: 'JetBrains Mono'; font-size: 9px; letter-spacing: 3px; color: rgba(255,255,255,0.3); margin-bottom: 2vw;">YOUR STAGE //</p>
+                <h3 class="font-display" id="finalStageTitle" style="font-size: 11vw; color: var(--bordeaux); margin-bottom: 4vw;"></h3>
+                <p id="finalQuoteText" style="font-size: 4.8vw; font-weight: 900; line-height: 1.5; color: #fff; margin-bottom: 8vw; border-left: 3px solid var(--bordeaux); padding-left: 4vw;"></p>
+                <div style="background: #fff; padding: 5vw; border-radius: 4px;">
+                    <h3 class="font-display" style="font-size: 6vw; text-align: center; margin-bottom: 2vw; color: #111;">你的关系DNA图谱</h3>
+                    <p style="font-family: 'JetBrains Mono'; font-size: 10px; text-align: center; margin-bottom: 4vw; opacity: 0.5;">面积越大，暧昧浓度越高。形状越规则，关系越均衡。</p>
+                    <canvas id="radarChart"></canvas>
+                    <div id="radarWarning" style="margin-top: 4vw;"></div>
+                    <p style="color: #111; font-family: 'JetBrains Mono'; font-size: 10px; text-align: center; margin-top: 5vw; font-weight: 900; border-top: 1.5px solid #eee; padding-top: 3vw;">你的关系DNA图谱 // 面积越大，暧昧浓度越高</p>
+                </div>
+                <div style="margin-top: 8vw; text-align: right;">
+                    <p id="finalId" style="font-family: 'JetBrains Mono'; font-size: 9px; opacity: 0.3;"></p>
+                </div>
+            </div>
+        </div>
+        
+        <div style="text-align: center; margin-top: 15vw; margin-bottom: 8vw; padding-top: 8vw; border-top: 1px dashed rgba(0,0,0,0.2);">
+            <p class="font-display" style="font-size: 5vw; font-weight: bold; color: var(--bordeaux); margin-bottom: 6vw;">「感情没有标准答案，但值得一次认真的审视。」</p>
+            <div style="display: inline-block; background: var(--ink); color: #fff; padding: 2vw 4vw; border-radius: 100px; font-size: 3.5vw; font-weight: bold; letter-spacing: 0.1em; margin-bottom: 6vw;">
+                REACTION . ARCHIVE
+            </div>
+            <p style="font-size: 3.5vw; color: #666; margin-bottom: 2vw;">如果这个测试帮到了你，欢迎分享给你身边正在纠结的朋友。</p>
+            <p style="font-size: 3.5vw; font-weight: bold; color: #111;">更多关系工具 → 关注 REACTION . ARCHIVE</p>
+        </div>
+
+        <button class="btn-outline btn" onclick="location.reload()" style="margin-top: 10vw; border-width: 1px; font-size: 3.5vw; letter-spacing: 2px;">REBOOT SYSTEM</button>
+    </div>
+
+    <div class="global-marquee">
+        <div class="marquee-track">
+            <div class="marquee-item">REACTION . ARCHIVE</div>
+            <div class="marquee-item">REACTION . ARCHIVE</div>
+            <div class="marquee-item">REACTION . ARCHIVE</div>
+            <div class="marquee-item">REACTION . ARCHIVE</div>
+            <div class="marquee-item">REACTION . ARCHIVE</div>
+            <div class="marquee-item">REACTION . ARCHIVE</div>
+            <div class="marquee-item">REACTION . ARCHIVE</div>
+            <div class="marquee-item">REACTION . ARCHIVE</div>
+        </div>
+    </div>
+</div>
+
+<script>
+// --- 100% 全量文案数据 ---
+const MISCONCEPTIONS = [
+    {t: '利他行为 ≠ 情感偏好', c: '普适性社交礼仪与偏爱是两回事。对你好是人品，<span class="highlight-line">只对你好才是喜欢</span>。观察他在群体中的行为基准线——如果他对所有人温和，那对你的温柔仅是他的社交惯性。'},
+    {t: '关系势能的衰减规律', c: '暧昧本质是信息不对称带来的张力。研究显示这类高频互动通常只能维持 <span class="highlight-line">8-12 周</span>。超过此窗期若无再定义，互动将由刺激转为消耗。'},
+    {t: '回避行为的动机解读', c: '「他不主动是因为害羞」通常是认知偏差。高排他性的吸引力会驱动个体产生补偿性行为——即便性格内敛，也会通过长文字或物理接近来降低失去风险。'},
+    {t: '表白是邀请，而非炸弹', c: '表白并非最后通牒，而是关系重分类的邀请。如果一个人因你的明确表达而逃跑，说明其内在的「低承诺意愿」早已存在。<span class="highlight-line">表白是帮你抢回被损耗的时间</span>。'},
+    {t: '去中心化决策：回归事实', c: '所有的外部工具都是帮你跨越决策门槛的台阶，不是替你做决定的水晶球。最终的答案只有一个获取方式：<span class="highlight-line">亲自去问</span>。'}
+];
+
+const IMBALANCES = {
+    physical: {
+        icon: '🫦', title: '身体先行型（感官偏态）',
+        diag: '你们的"非言语即时性"远超"社会渗透深度"。',
+        manifest: ['你们见面时肢体接触很多，但很少有深度对话','聊天内容大多是约见面、调情，很少聊到真实感受','你说不清他的价值观、人生目标或家庭情况','你们独处时更多是"做事"（看电影、喝酒、玩游戏）而不是"聊天"','离开他之后你会想他，但想的是他的存在感，不是他说过的某句话'],
+        risk: '缺乏认知支撑的吸引力具有极高的<span class="highlight-line">"适应性衰减"</span>风险。这种模式的暧昧容易让人误以为"感情很好"，因为身体的感觉很直观、很强烈。但当新鲜感消退（通常3–6个月），如果底层没有情感连接支撑，关系会突然变得空洞。你可能某天醒来发现：我们好像很亲密，但我根本不了解这个人。',
+        planTitle: '自救方案——14天深度连接计划',
+        plan: [
+            {d: 'Day 1–3', c: '刻意隔离物理接触。下次见面时，用一个深度问题开启对话："你小时候最害怕什么？"通过高难度的智力或价值观话题强制进行精神层面的同步'},
+            {d: 'Day 4–7', c: '尝试一次纯线上交流日——只发消息不见面，看看你们有没有聊不完的话题'},
+            {d: 'Day 8–10', c: '分享一件你从未告诉别人的事，观察他的反应——是敷衍还是认真倾听？'},
+            {d: 'Day 11–14', c: '评估：过去两周的纯聊天质量如何？如果发现"没有身体接触我们其实没什么好聊的"，这段关系的基础需要重建'}
+        ]
+    },
+    mental: {
+        icon: '🧠', title: '精神先行型（柏拉图偏态）',
+        diag: '高度的"自我披露"与低度的"物理吸引"失衡。',
+        manifest: ['你们线上聊天可以聊到凌晨三点，但线下见面反而有点尴尬','你觉得你们"灵魂契合"，但从来没有过心跳加速的瞬间','他更像你的"精神搭子"而不是暧昧对象','你们讨论过感情观但从来没有暗示过彼此','你身边的朋友说"你们更像闺蜜/兄弟"'],
+        risk: '容易陷入<span class="highlight-line">"友谊地狱"</span>，将性张力转化为纯粹的同侪互助。因为你们的连接建立在智力和情感共鸣上，双方都会下意识回避身体层面的试探——怕"破坏了这段关系"。但真相是：如果你对一个人只有精神吸引没有身体吸引，那更可能是深度友谊而不是爱情。你需要一个"身体测试"来确认。',
+        planTitle: '自救方案——14天心动激活计划',
+        plan: [
+            {d: 'Day 1–3', c: '增加具有生理唤醒功能的场景触达。下次见面选一个有氛围感的场景——黄昏的街道、安静的酒吧、夜晚的湖边。观察你在这种氛围下对他的感觉'},
+            {d: 'Day 4–7', c: '通过"情绪归因错误"观察是否能转化为浪漫吸引力。制造一次"不小心"的身体接触——递东西时碰到手、走路时肩膀靠近。观察你的本能反应：是心跳加速还是没感觉？'},
+            {d: 'Day 8–10', c: '尝试一次"有点暧昧"的对话："你觉得我们像朋友吗？"看看他怎么接'},
+            {d: 'Day 11–14', c: '诚实地问自己：如果他现在跟别人在一起了，你是失落还是真的心痛？失落=友情，心痛=爱情'}
+        ]
+    },
+    emotional: {
+        icon: '🎭', title: '情绪驱动型（依赖偏态）',
+        diag: '典型的"间歇性强化"上瘾模型。',
+        manifest: ['你的情绪完全被他的回复频率控制','他回消息你就开心一整天，不回你就焦虑到失眠','你在朋友面前反复分析他的每一句话、每一个标点','你们的关系像过山车——甜的时候甜死，冷的时候冷透','你其实不太确定他对你做过什么"实质性的好"，但你"就是觉得他喜欢你"'],
+        risk: '判断标准完全基于<span class="highlight-line">"内源性感受"而非"外显性事实"</span>，容易导致自我欺骗。当一个人在暧昧中投入了大量情绪，大脑会自动进入"确认偏误"模式——只看到支持"他喜欢我"的证据，忽略所有反面信号。你需要做的不是继续分析，而是暂停情绪，回到数据。',
+        planTitle: '自救方案——14天情绪脱敏计划',
+        plan: [
+            {d: 'Day 1–3', c: '强制拉长回复间隔。把手机通知关掉。不是不回消息，是不让"等消息"占据你的注意力。回复延迟30分钟–1小时，你会发现天没有塌'},
+            {d: 'Day 4–7', c: '建立"行为-回报"对照表。拿一张纸，左边写"他为我做过的事"（具体行为，不是感觉），右边写"我为他做过的事"。比较两列的长度'},
+            {d: 'Day 8–10', c: '将情绪波动降噪。安排3次跟朋友的社交活动——把注意力从他身上分散出去。如果你发现"没有他我也很开心"，说明你之前的情绪浓度过高了'},
+            {d: 'Day 11–14', c: '回归事实逻辑。重新做一次这个测试。这次不要用情绪回答，用事实回答。看看分数有没有变化——如果下降超过15分，说明之前的得分里有"情绪泡沫"'}
+        ]
+    },
+    balanced: {
+        icon: '✨', title: '维度均衡型',
+        diag: '频率、深度、非言语信号与未来预期同步扩张。',
+        eval: '这是"高安全性关系"的标志，具备极强的抗风险能力。<br><br>你的五个维度得分差距在10分以内，说明你们的关系在频率、深度、身体语言、排他性和未来感上同步发展。这是最健康的暧昧模式。',
+        manifestTitle: '均衡意味着什么：',
+        manifest: ['你们的互动不依赖单一维度——不是只靠聊天，也不是只靠见面','对方在多个层面上都展现了一致的态度——这种一致性比任何单一信号都可靠','你们的关系有扎实的基础，不容易因为某一方面的波动而崩塌'],
+        riskTitle: '均衡不代表完美：',
+        risk: '看看你得分最低的那个维度，那是你们关系的"短板"。即使整体均衡，如果某个维度低于12分，值得特别关注和提升。'
+    }
+};
+
+const QUESTIONS = [
+    {dim:'互动频率', q:'你们平均多久主动联系一次？', o:['从不','一周1-2次','隔天','每天']},
+    {dim:'互动频率', q:'深夜（11点后）你们还会聊天吗？', o:['从来不会','极偶尔','偶尔聊很久','经常，是固定时间']},
+    {dim:'互动频率', q:'分享欲的程度如何？', o:['无感','看心情','有趣的会分享','事无巨细都在分享']},
+    {dim:'互动频率', q:'回复消息的速度？', o:['随缘回','几小时','半小时内','秒回']},
+    {dim:'互动频率', q:'如果一方断连，另一方会？', o:['没感觉','有点奇怪','主动寻找话题','感到焦虑试探']},
+    {dim:'话题深度', q:'聊过彼此的成长经历或家庭吗？', o:['从未','简单提过','聊过细节','深入交流过脆弱面']},
+    {dim:'话题深度', q:'会讨论恋爱/婚姻价值观吗？', o:['不碰','对方偶尔提','经常探讨','观点高度契合']},
+    {dim:'话题深度', q:'是否有过推心置腹的深夜长谈？', o:['没有','有过一次','有过几次','经常']},
+    {dim:'话题深度', q:'对方了解你真正的性格吗？', o:['只看表面','了解一半','了解大部分','他看穿了我的伪装']},
+    {dim:'话题深度', q:'你会向 TA 展示负面情绪吗？', o:['绝对不会','偶尔忍不住','比较自然','TA是我第一倾诉对象']},
+    {dim:'身体语言', q:'见面时的物理距离通常是？', o:['社交距离','半米左右','经常并肩贴近','几乎没有界限']},
+    {dim:'身体语言', q:'是否有过“不经意”的肢体接触？', o:['没有','极少','偶尔有','经常发生且自然']},
+    {dim:'身体语言', q:'眼神交会时的感觉？', o:['立刻躲开','客气微笑','对视时间变长','拉丝/害羞']},
+    {dim:'身体语言', q:'拍照时的姿态？', o:['正襟危坐','靠近一点点','自然贴靠','亲暱动作']},
+    {dim:'身体语言', q:'告别时的仪式感？', o:['挥手即走','走走停停','多聊一会儿','拥抱或亲密互动']},
+    {dim:'排他性层', q:'提到其他异性时对方的反应？', o:['毫无波澜','大方点评','稍微停顿','明显酸溜溜']},
+    {dim:'排他性层', q:'你觉得自己在 TA 心里特别吗？', o:['并没有','不太确定','应该是吧','确定是唯一']},
+    {dim:'排他性层', q:'别人会开你们的暧昧玩笑吗？', o:['从不','极少数','朋友圈都默认了','连长辈都问过']},
+    {dim:'排他性层', q:'TA 会为你推掉别人的约会吗？', o:['没试过','看优先级','会优先陪我','一定会']},
+    {dim:'排他性层', q:'社交软体上的互动？', o:['几乎没有','有点赞','高频互动','有专属暗号']},
+    {dim:'未来投射', q:'规划过未来的共同旅行吗？', o:['没有','随口说过','认真查过攻略','已经定好了/去过']},
+    {dim:'未来投射', q:'“我们以后...”出现的频率？', o:['从不','偶尔对方提','经常挂在嘴边','这已经是共识']},
+    {dim:'未来投射', q:'你对 TA 的关系有规划吗？', o:['过一天算一天','想过在一起','有明确表白计划','离不开了']},
+    {dim:'未来投射', q:'如果你离开这城市，TA 会？', o:['祝你好运','遗憾感慨','设法保持联系','想跟着你走']},
+    {dim:'未来投射', q:'你会把 TA 介绍给好朋友吗？', o:['不想','还没时候','已经见过了','全家都知道 TA']}
+];
+
+const SCENARIOS = [
+    { s: '他说"我们顺其自然吧"', g: '潜台词：享受现状但不想承诺。', t: [
+        { l: '温柔坚定', c: '"我理解你的想法。但顺其自然对我来说不是答案。我需要知道我们是在往同一个方向走。"' },
+        { l: '直接明确', c: '"可以，但我需要一个时间线。两个月后如果还是这样，那自然的方向就是不在一起。"' },
+        { l: '幽默化解', c: '"我觉得我们已经够自然了，再自然下去我要开始光合作用了。说真的，你对我是什么感觉？"' }
+    ]},
+    { s: '他消失了3天后突然回来', g: '潜台词：你不是优先级，回来通常是因为无聊或怕失去备选项。', t: [
+        { l: '温柔坚定', c: '"欢迎回来。不过我想让你知道，这三天对我来说不太好受。如果你需要空间，能不能提前说声？"' },
+        { l: '直接明确', c: '"你消失了三天。我不需要你24小时回复，但完全消失是不可以的。请告诉我理由。"' },
+        { l: '幽默化解', c: '"你失联这三天我差点报失踪。下次要去讯号不好的地方，提前打个招呼呗？"' }
+    ]},
+    { s: '你想提出确认关系但不知如何开口', g: '关键时刻。', t: [
+        { l: '温柔坚定', c: '"我最近一直在想……我们在一起的时间我都很开心。我不想再假装我们只是朋友了。"' },
+        { l: '直接明确', c: '"我喜欢你。不是「作为朋友」那种。我想知道你是不是也这样想。"' },
+        { l: '幽默化解', c: '"有个好消息和坏消息。好消息是有个人喜欢你。坏消息是这个人就是我。"' }
+    ]},
+    { s: '他说"我现在不想谈恋爱"', g: '后缀通常是「……和你」。', t: [
+        { l: '温柔坚定', c: '"我尊重你的想法，但我没法在一段非恋爱的关系里无限投入情感。我会调整我的期待。"' },
+        { l: '直接明确', c: '"你不想谈恋爱我理解，但你同时又不想放开我，这两件事不能同时成立。你可以选一个。"' },
+        { l: '幽默化解', c: '"好的，那你想谈什么？友情？合伙做生意？总得给我一个你想要的东西吧。"' }
+    ]},
+    { s: '他说"你想太多了"来无效化你的感受', g: '典型的情感无效化（Invalidation）。', t: [
+        { l: '温柔坚定', c: '"也许我确实是在想，但那是因为这件事对我很重要。我需要你尊重我的感受是真实的。"' },
+        { l: '直接明确', c: '"我没想多。我在表达感受，这叫沟通。如果你每次都用这话结束对话，那我以后只能选择不说。"' },
+        { l: '幽默化解', c: '"你说得对。比如我现在就在想——一个在乎我的人会用「你想太多了」来结束对话吗？"' }
+    ]},
+    { s: '你想知道他和那个女生是什么关系', g: '侧向核实排他性。', t: [
+        { l: '温柔坚定', c: '"我知道这问题可能有点奇怪，但我宁愿尴尬几分钟，也不想自己猜然后难受好几天。"' },
+        { l: '直接明确', c: '"我看到你和 XX 最近互动挺多的。我想要一个清楚的答案，而不是让自己脑补。"' },
+        { l: '幽默化解', c: '"有个八卦想确认。来源是我大脑。你和 XX……是不是比较好的朋友？请注意措辞喔。"' }
+    ]},
+    { s: '暧昧了很久，你想设一个截止日期', g: '止损策略。', t: [
+        { l: '温柔坚定', c: '"你知道我喜欢你，但我不想一直在不确定里。我给自己一个月时间，如果到时还不明确，我会撤退。"' },
+        { l: '直接明确', c: '"不想猜了。给你两周时间想清楚。要么往前走一步，要么退回普通朋友。我都接受。"' }
+    ]}
+];
+
+const STAGES = {
+    A: { 
+        name: '🌱 试探期', range: [25, 40], quote: '低度介入状态下的社交博弈。', 
+        loc: '你们处于"认知不确定性"的高位。互动内容严格受限于社交规范，回复节奏呈现出明显的<span class="highlight-line">"策略性延迟"</span>。你在进行大量的心理预演，试图通过防御性的互动来降低可能的自尊损毁风险。<br><br>你们的关系还停留在社交礼仪的范畴。聊天以安全话题为主——天气、工作、美食推荐。对方的回复速度时快时慢，你也在小心翼翼地控制着自己的回复节奏。你经常在"要不要先发消息"之间反复纠结，最终选择等待。', 
+        analysis: [
+            '低风险扫描：双方均处于"安全观察模式"，利用浅层话题进行兼容性测试——用不痛不痒的话题测试对方态度',
+            '社交面具（Persona）：展现的均是经过印象管理的理想化自我，缺乏真实弱点的暴露。你们展示的都是精心筛选过的自己',
+            '情感波动阈值：尚未建立深度链接，情绪仍能保持在理性可控范围内。不会因为对方的消息而狂喜或焦虑',
+            '距离守恒：物理距离和心理距离都保持在安全范围内',
+            '投入犹豫：你可能还在犹豫——这个人值不值得我投入更多精力？'
+        ], 
+        signals: '如果对方开始主动延长对话（在你准备结束时抛出新话题）、记住你提过的细节（"你上次说想吃的那家店……"）、或制造偶遇机会，说明他也在试探。这些微小的信号比任何直接的表达都更真实——因为它们是不自觉的。', 
+        shelfLife: '试探期不应该超过4–6周。如果一个月过去了，互动模式没有任何升级（频率没变、话题没深入、见面没增加），大概率不是"慢热"，而是兴趣不足。这不是你的问题——有些化学反应就是需要双方同时存在才能发生。',
+        checklist: ['对话多由你发起，且内容多为信息交换而非情绪共享','对对方的私人生活逻辑（周末惯性、压力源）缺乏了解','尚未实现"非社交性"的单独线下触达','对方的回复模式与普通社交关系无显著差异','你删掉了又重写过发给他的消息'], 
+        checkResult: {low:'数量 ≤ 2：你可能已经比自己以为的更进一步了，重新看看升温期的描述。', mid:'数量 ≥ 3：你确实在试探期。别急，这是每段关系的起点。', high:'数量 ≥ 3：你确实在试探期。别急，这是每段关系的起点。'}, 
+        guide: '降低"自我披露"成本，通过低压力的环境触发真实互动。用「低风险邀约」打破僵局——让每一次互动都自然到"不像在追你"。', 
+        route14Days: [
+            { day: 'Day 1–3', desc: '寻找共性兴趣切入点。找到一个共同兴趣话题，用它开启对话（"你也看了XX吗？"而不是"在吗"）' },
+            { day: 'Day 4–7', desc: '发起低门槛群组活动。制造线下偶遇机会，或发起一个低压力群活动邀请' },
+            { day: 'Day 8–10', desc: '尝试轻度自嘲以引导对方降低防御。分享一个小秘密或糗事——主动示弱是建立信任最快的方式' },
+            { day: 'Day 11–14', desc: '完成有限时约束的1对1邀约。提出一对一邀约："下周那个展，一起去？"自然且不让人有压力' }
+        ],
+        actionTemplates: [
+            { label: '制造连接', text: '"诶你之前提到的那个XX，我刚好看到了——"' },
+            { label: '表达关注', text: '"今天路过XX地方，突然想到你说你喜欢——"' },
+            { label: '留有退路', text: '"周末没什么事，要不要一起去XX？叫上几个朋友也行"' }
+        ],
+        minefields: [
+            '不要连续三天以上先发消息——让对方也有主动的机会',
+            '不要用"晚安"作为每天结束语——太早固定化会让对方有压力',
+            '不要在朋友圈疯狂点赞——选择性互动才是高手',
+            '不要一次性暴露太多信息——神秘感是试探期最大的武器'
+        ],
+        progressionSignals: [
+            '对方开始主动找你聊天',
+            '回复速度明显加快',
+            '开始分享日常琐事（不只是"安全话题"）',
+            '主动提及下次见面',
+            '开始用"我们"而不是"你"和"我"'
+        ],
+        sis: '宝你醒醒！你跟我说了20分钟他的事，但全是脑补啊。一个真的对你有意思的人，你不需要拿着放大镜去找证据。\n\n你知道什么叫暧昧吗？暧昧是两个人都在试探。你现在不是暧昧，你是一个人在演独角戏，然后自己给自己写影评。',
+        reflect: [
+            { q: '1. 你的"主动"是出于好感，还是出于习惯？', a: '有些人天生就是关系中的"推动者"——不管对方是谁，你都会先发消息、先约见面、先投入。如果你发现自己在每段暧昧中都是主动的那一方，需要审视的不是"他为什么不主动"，而是**"我为什么总是先动"**。这可能是焦虑型依恋的表现——你通过主动来缓解不确定性带来的焦虑，而不是真的在追一个人。' },
+            { q: '2. 你能承受"什么都没发生"的结果吗？', a: '试探期最大的成本不是时间，是心理预期的膨胀。如果你在试探期就已经开始幻想在一起之后的生活，那你的情绪投入已经远超这段关系的实际进度。给自己设定一个心理止损线：如果两周后没有任何升温信号，你能平静地接受"这个人对我没意思"吗？' },
+            { q: '3. 你是在观察他，还是在观察"你眼中的他"？', a: '心理学中的"晕轮效应"会让你把对方的一个优点泛化成全面的好感。他可能只是长得好看/很幽默/声音好听，你就自动填充了"温柔、体贴、对我好"这些你根本还没验证过的品质。试探期的任务不是确认"他是不是好的"，而是确认**"他对我是不是好的"**——这是两件完全不同的事。' }
+        ]
+    },
+    B: { 
+        name: '🌤 升温期', range: [41, 60], quote: '建立在情感互惠基础上的非正式链接。', 
+        loc: '你们正在经历"自我边界的交织"。对方已成为你情绪反馈环中的重要节点，互动中开始出现<span class="highlight-line">"镜像效应"</span>（如口头禅同步、表情包趋同）。虽然尚未确立排他性契约，但"特别感"已通过高频的即时反馈得以确认。<br><br>你们已经越过了普通朋友的边界，但还没有踏入恋人的领地。你开始关注他的朋友圈更新时间，会反复琢磨某句话有没有别的意思。半夜的消息不再让你觉得唐突，反而让你心跳加速。你发现自己开始为了见他而打扮。', 
+        analysis: [
+            '沟通同步性：你们已经建立了专属的语义空间（梗、暗号），沟通效率显著提升，有只有彼此懂的默契',
+            '间歇性强化（Intermittent Reinforcement）：开始产生情绪依赖的雏形，对方的反馈直接驱动多巴胺的分泌——他不回消息时你会胡思乱想',
+            '即时性行为（Immediacy）：物理距离缩小，眼神对视时长增加，出现无意识的微小肢体同步。身体语言开始松弛，不经意的触碰增多',
+            '主动性升级：你会创造见面的理由而不仅仅是等待',
+            '信息反刍：你们的聊天记录变成了你反复翻看的东西'
+        ], 
+        signals: '这个阶段最大的风险是过度解读。一个emoji、一个"嗯"和"嗯嗯"的区别、已读不回的3小时——这些都不应该成为你情绪的开关。保持你自己的生活节奏，才是最有吸引力的升温方式。另一个陷阱是比较心态：不要把你们的进展跟别人的恋爱时间线对比，每段关系有自己的速度。', 
+        shelfLife: '升温期的黄金法则：保持不确定性的同时增加确定性。让对方在"TA是不是喜欢我"上保持好奇，但在"这个人靠谱吗"上获得确信。做到这一点的方式：说到做到、情绪稳定、偶尔制造惊喜。',
+        checklist: ['拥有只有彼此理解的语境或视觉符号（表情包）','能准确描述对方3个以上的非公开特质或偏好','出现过显著超出社交必要的超长深夜通话/聊天','在会面前会有意识地进行外形管理','你会反复翻看你们的聊天记录'], 
+        checkResult: {low:'数量 ≤ 2：可能还在试探期边缘，或你是一个比较理性的人——再观察两周。', mid:'数量 ≥ 3：典型的升温期，享受这个阶段，但别失去自己的节奏。', high:'数量 ≥ 3：典型的升温期，享受这个阶段，但别失去自己的节奏。'}, 
+        guide: '增加"共同记忆"的独特性，将互动从线上转移至深度场景。制造「只属于你们两个人的世界」——让共同记忆成为关系的粘合剂。', 
+        route14Days: [
+            { day: 'Week 1', desc: '强化专属暗号。建立独特的沟通暗号——给彼此起外号、创造只有你们懂的表情包' },
+            { day: 'Week 2', desc: '创造深度场景体验。一次有深度的独处体验——一起做饭、看展、走一条从没走过的路' },
+            { day: 'Week 3', desc: '进行关于恐惧或过往的"脆弱性交换"。一次脆弱对话——聊聊害怕什么、在意什么、受过什么伤' }
+        ],
+        actionTemplates: [
+            { label: '直接表达', text: '"和你在一起的时候时间过得好快"' },
+            { label: '制造专属感', text: '"你有没有那种，只想告诉某一个人的事？"' },
+            { label: '制造张力', text: '"我今天看到XX就想到你了——算了不说了"' }
+        ],
+        minefields: [
+            '不要开始"查岗"——问对方在哪、跟谁在一起，会杀死暧昧的美感',
+            '不要着急确认关系——升温期的美好在于未完成',
+            '不要丢失自己的社交圈——保持独立是最性感的品质',
+            '不要把所有情绪都绑定在对方身上——你有自己的生活重心'
+        ],
+        progressionSignals: [
+            '开始分享内心深处的想法',
+            '愿意为你调整计划',
+            '肢体接触变得自然（而不是刻意）',
+            '朋友们开始起哄',
+            '对方开始关心你的未来规划'
+        ],
+        sis: '我问你一个问题：他上次主动为你做了什么？不是回你消息、不是跟你聊天——是他主动牺牲了他自己的时间来做的事？想不出来对吧。你现在的兴奋感不是他给你的，是多巴胺给你的。你上头了。\n\n还有你别跟我说"他发消息用了两个感叹号所以他肯定很开心"——你是在分析感情还是在做阅读理解？',
+        reflect: [
+            { q: '1. 你的多巴胺在替你做决定吗？', a: '升温期是大脑化学反应最活跃的阶段。每次收到他的消息时那种兴奋感，本质上和赌博中"快要赢了"的感觉是同一种神经机制——间歇性强化。不是每次都回你、不是每次都热情，反而比"每次都秒回"更让你上头。问问自己：如果他从今天开始每条消息都秒回、每句话都很甜，你会不会反而觉得……没那么刺激了？如果答案是"会"，那你迷恋的可能是不确定性本身，而不是这个人。' },
+            { q: '2. 你在展示真实的自己吗？', a: '升温期有一个很大的陷阱：你展示的是"你希望他喜欢的版本"而不是真实的你。你可能变得比平时更温柔、更有趣、更善解人意。问题是——这个版本的你能维持多久？一个月？三个月？如果你在伪装，那他喜欢的就不是你，而是你的表演。现在开始有意识地在他面前做回真实的自己——如果他因此疏远，恰好说明这段关系从一开始就建立在虚假的前提上。' },
+            { q: '3. 你的生活因为他变好了还是变差了？', a: '一个简单的检验方法：列出你最近两周做过的事，标记哪些是"因为他才做的"，哪些是"不管有没有他你都会做的"。如果第一类远多于第二类，说明你的生活正在围着他旋转。暧昧不应该让你丢掉自己——一个被暧昧吞噬了独立性的人，反而是最没有吸引力的。你的价值不取决于他是否喜欢你。' }
+        ]
+    },
+    C: { 
+        name: '🔥 临界期', range: [61, 80], quote: '高度干预下的排他性焦虑期。', 
+        loc: '你们的关系已进入"实质性亲密"阶段，却在"名义性契约"前停滞。这种状态在学术上被称为<span class="highlight-line">"关系紊乱"（Relational Turbulence）</span>，因为缺乏明确定义，任何微小的第三方信号（如异性互动）都会触发高强度的防御反应和情绪内耗。<br><br>你们之间已经有了很多恋人才有的默契和互动。朋友们都觉得你们在一起了，但你们从来没有"说清楚"。你享受现在的状态，但偶尔感到不安——这算什么？ 你开始在意他和别人的互动，会因为他跟某个异性的合照而心情低落。', 
+        analysis: [
+            '关系干扰（Interference）：对方的行为已经实质性地影响了你的生活节奏和长期决策。你们已经是事实上的亲密关系——只缺一个名分',
+            '排他性焦虑：出现了对"唯一性"的强烈渴求，开始监测对方的社交边际——你在意"他是不是对别人也这样"',
+            '身体接触自然化：拥抱、牵手等亲密动作已经不需要"借口"',
+            '低烈度冲突：暧昧的"红利期"结束，开始因为预期不一致产生试探性的摩擦——因为对方跟异性互动而不开心',
+            '社交圈站队：你们的朋友开始站队——有人说"在一起吧"，有人说"再看看"'
+        ], 
+        signals: '临界期的暧昧之所以危险，是因为你已经投入了真感情，但没有任何承诺保护你。如果对方愿意享受暧昧但拒绝定义关系，这不是"慢热"——这是舒适区消耗。你值得一个明确的回答。不要害怕"摊牌会毁掉关系"——如果一句真话就能毁掉的关系，它本身就不值得维护。', 
+        criticalWarnings: [
+            '选择性亲密：只在特定时间（深夜、喝酒后、心情低落时）才对你好',
+            '公私分明：私下很亲密但在其他人面前保持距离，不让你进入社交圈',
+            '语言回避：每次你试图定义关系时，对方都用"顺其自然"打太极',
+            '<span style="color:#000; font-weight:normal; font-size:3.2vw; margin-top:2vw; display:block;">如果以上3条中了2条以上，这段关系对你的消耗大于滋养。</span>'
+        ],
+        checklist: ['单独深度线下互动超过3次，且互动时长显著增加','对方对你的生活细节表现出高精度的记忆力（如过敏原、禁忌）','感知到对方与异性互动时产生明显的生理性不适','社交圈开始出现"默认成对"的认知偏差','你已经开始吃醋了','朋友问你们"什么时候在一起"时你不知道怎么回答'], 
+        checkResult: {low:'数量 ≤ 3：可能还在升温期后段，再给一点时间，但注意观察信号趋势。', mid:'数量 ≥ 4：你在临界期的核心区域。这段关系需要一个答案了。', high:'数量 ≥ 4：你在临界期的核心区域。这段关系需要一个答案了。'}, 
+        guide: '通过"压力测试"终止不确定性带来的慢性损耗。用「最后一次试探」代替漫长等待——给这段关系一个截止日期。', 
+        route14Days: [
+            { day: 'Day 1–2', desc: '内部自我清理。做一次情感清算——你是喜欢他，还是喜欢"被暧昧"的感觉？' },
+            { day: 'Day 3–4', desc: '引入第三方客观视角校准。和最了解你们的朋友聊聊——旁观者视角比当事人清醒十倍' },
+            { day: 'Day 5–6', desc: '在封闭舒适空间发起关于"关系预期"的深度对话。制造一次深度独处——在合适的氛围下试探对方对"关系定义"的态度' },
+            { day: 'Day 7', desc: '做出决定——结束不确定性本身就是最大的善待' }
+        ],
+        actionTemplates: [
+            { label: '简单直接', text: '"我们这样……算什么呢？"' },
+            { label: '设定期望', text: '"我需要你给我一个明确的回答，不是现在，但我需要知道你在认真"' },
+            { label: '表达感受', text: '"我很享受和你在一起，但不确定的感觉让我不舒服"' }
+        ],
+        minefields: [
+            '不要用"冷暴力"试探——突然不理对方是关系毒药',
+            '不要在社交媒体上暗示——意有所指的内容只会让对方困惑',
+            '不要让朋友帮你传话——成年人的感情需要自己面对',
+            '不要在对方没准备好时"逼宫"——但也不要无限期等待'
+        ],
+        stopLossSignals: [
+            '每次快到"那个话题"时对方就转移话题',
+            '享受暧昧的好处但回避任何定义',
+            '对你好但也对别人好——你不是特别的',
+            '反复说"我现在不想谈恋爱"但又不放手',
+            '只在需要你的时候出现，不需要时消失'
+        ],
+        sis: '你跟我吐槽他已经不是第一次了。上个月你说"他可能只是最近忙"，上上个月你说"他可能只是不善于表达"。你知道你在做什么吗？你在帮他找借口。一个让你反复需要帮他找借口的人，本身就是最大的红旗。\n\n你都吃醋成这样了他还不表态？他知道你喜欢他。他只是觉得不说破对他最有利——享受你的好、不用承担责任。这不叫暧昧，这叫白嫖你的情感劳动。',
+        reflect: [
+            { q: '1. 你在害怕什么？', a: '如果你在临界期待了超过两周还没有开口，问题已经不在"时机不对"——在你自己。你在害怕什么？害怕被拒绝？害怕"说破了就回不去了"？害怕自己的判断是错的？这些恐惧的本质是你把自我价值和这段关系的结果绑定了。你觉得如果他不喜欢你，就意味着你"不够好"。但真相是：他不喜欢你只意味着你们不合适，不意味着你有任何问题。' },
+            { q: '2. 你是在享受暧昧，还是在忍受暧昧？', a: '这是临界期最重要的自检。回想一下过去一周你的情绪曲线——高峰和低谷分别出现在什么时刻？如果高峰都出现在"他对你好的时候"，低谷都出现在"他不回你消息/跟别人互动的时候"，那说明你的情绪主权已经被交出去了。暧昧本应是甜的，如果酸涩的成分超过了50%，这不是暧昧，是内耗。' },
+            { q: '3. 如果角色互换，你觉得他会等你吗？', a: '这个问题很残忍但很必要。如果他面对的是同样的不确定性，他会像你一样反复纠结、小心翼翼、怕打扰到你吗？还是他会直接来问你？如果你觉得他不会为你这么纠结——那他的投入程度很可能不如你。不对等的暧昧不是暧昧，是消耗。 你值得一个同等投入的人。' },
+            { q: '4. 你的"沉没成本"在阻止你做决定吗？', a: '"我已经喜欢他三个月了""我已经投入了这么多情绪""我都这样了再放弃太亏了"——这些想法都是沉没成本谬误。经济学的第一课：已经花掉的成本不应该影响你对未来的决策。唯一应该考虑的是：从今天往后，继续这段暧昧带给你的是正收益还是负收益？ 如果是负的，不管你之前投入了多少，现在止损都是最优策略。' }
+        ]
+    },
+    D: { 
+        name: '💎 确认期', range: [81, 100], quote: '契约签署前的最后一次心理确认。', 
+        loc: '你们已经具备了"高承诺关系"的所有行为特征：生活空间的高度重合、情感层面的完全信任、以及对未来的协同规划。目前的"暧昧"仅是缺乏一个<span class="highlight-line">"仪式性终点"</span>的表演。<br><br>你们之间的关系已经非常明确，只是谁都没有先开口。你们会一起规划周末、记住对方的喜好、在对方难过时第一个出现。你们已经不需要暧昧了——你们需要的是一句话。', 
+        analysis: [
+            '深度心理契合：情感投入已达临界值，形成了稳定的依恋反馈。你们具备了健康恋爱关系的所有要素',
+            '社会化确认：已作为耦合体进入彼此的核心社交网络。被社交圈默认为"一对"',
+            '舒适区共存：双方均表现出极高的安全感，不再需要通过"推拉"来确认地位。你们之间的沉默是舒适的，不需要刻意填满',
+            '未来规划同步：开始出现协同规划——"下次一起去……"已经不只是客套',
+            '无意识耦合：你发现自己在做决定时会不自觉地考虑他'
+        ], 
+        signals: '你不需要一个完美的表白时刻。不需要蜡烛晚餐、不需要精心策划。选一个你们单独相处的平常时刻，看着他的眼睛，说："我们这样算在一起了吗？" ——这句话比任何告白模板都有力量，因为它真实。', 
+        gift: '走到确认期的你，已经证明了一件事：<span class="highlight-line">你有能力在一段关系中保持耐心、观察力和真诚</span>。不管最终结果如何，这些品质会跟着你走进每一段未来的感情。现在唯一要做的，就是把你的勇气也加上去。',
+        shelfLife: '确认期不应该拖超过2周。你们的关系已经万事俱备，唯一缺的是勇气。每多等一天，"万一他不喜欢我怎么办"的焦虑就多啃噬你一点。而且关系有窗口期——他等你表态的耐心也是有限的。不要让一段好的感情死在"谁都不肯先开口"上。',
+        checklist: ['周围环境已将你们视为稳定的伴侣单元','在关于未来的决策（哪怕是短期的）中，对方是预设的参与者','在共处空间中可以享受高质量的沉默，无需寻找话题','出现过具有承诺暗示的亲密动作（如拥抱、公开牵手）','你做重要决定时会不自觉地想到他','如果现在他消失，你会非常痛苦'], 
+        checkResult: {low:'数量 ≤ 3：可能还有一些不确定的因素，回到临界期行动手册，先做一次关键对话。', mid:'数量 ≥ 4：你们已经是了。缺的只是一句话。去说吧。', high:'数量 ≥ 4：你们已经是了。缺的只是一句话。去说吧。'}, 
+        guide: '摒弃博弈，用"直白披露"完成最后的契约转换。别让完美主义拖延了你的幸福。', 
+        route14Days: [
+            { day: 'Day 1', desc: '寻找自然时机——散步回家路上、看完电影、或普通的一天' },
+            { day: 'Day 2', desc: '建立心理倒计时——今天见面时，分开之前一定要说' },
+            { day: 'Day 3', desc: '没有Day 3。问题不在时机——在勇气。现在就发那条消息。' }
+        ],
+        routeTitle: '⏱ 3天收官路线',
+        actionTemplates: [
+            { label: '自然表达', text: '"我觉得我们在一起了，你觉得呢？"' },
+            { label: '简单直接', text: '"我想正式跟你说——我喜欢你，不是朋友那种。"' },
+            { label: '幽默真诚', text: '"你愿意做我的男朋友/女朋友吗？——不用想太复杂，就是字面意思。"' }
+        ],
+        minefields: [
+            '不需要完美时刻——最好的告白发生在最普通的日子',
+            '被拒绝不丢人——至少你有了答案，而不是无尽猜测',
+            '对方说"我考虑一下"≠拒绝——给3-5天时间，但不要超过一周',
+            '不管结果如何，你终于可以从暧昧的焦虑中解脱了'
+        ],
+        minefieldsTitle: '⚠️ 最后的提醒',
+        congrats: '能走到确认期，说明你们之间有真实的化学反应。不管最终结果如何，你已经学会了如何在一段关系中勇敢。这份勇气，会跟着你走进每一段未来的感情。<br><br>去吧，去拿到你的答案。💛',
+        sis: '你现在跟我说"我怕说了会尴尬"。你都81分了，天天黏在一起，朋友都以为你们在一起了——你还怕什么？你不是怕尴尬，你是怕万一他说"不"你连幻想都没了。\n\n去说。现在。最坏的结果是什么？他说不。然后呢？你哭两天解脱了。你知道比被拒绝更惨的是什么吗？是五年后想起这人，最大的感受不是"好可惜"，而是"如果当初说了就好了"。',
+        reflect: [
+            { q: '1. 你为什么还没开口？', a: '走到81分以上还没有说出来，原因通常只有两个：一是害怕失去现在的"完美状态"——你觉得一旦说破，不管成不成都会改变什么。二是你在等他先说——因为你觉得先开口的人"输了"。但关系不是博弈。先表达感受的人不是"输家"，是有勇气的人。你在等的那句话，他可能也在等。' },
+            { q: '2. 你准备好"在一起之后"了吗？', a: '暧昧和恋爱是两种完全不同的关系形态。暧昧靠的是想象力和不确定性的张力，恋爱靠的是真实的日常和持续的经营。你有没有想过：在一起之后，你们能聊什么？吵架了怎么办？他的缺点你能接受吗？确认期不只是"要不要在一起"的决策，也是"在一起之后怎么办"的预演。' },
+            { q: '3. 你的期待现实吗？', a: '把你对"在一起之后"的想象写下来。然后逐条问自己：这是基于他真实的行为，还是基于你的脑补？如果你期待他"每天给你打电话"，他现在做到了吗？如果你期待他"在朋友面前秀恩爱"，他目前的行为有这个趋势吗？最好的关系是：在一起之前什么样，在一起之后差不多还是什么样——而不是你期待他在确认关系后"变成另一个人"。' }
+        ]
+    }
+};
+
+const RED_FLAGS = [
+    { cat: '承诺回避型', list: ['想定义关系时他说"顺其自然"','从不公开你的存在痕迹','拒绝认识你的朋友','说过"不想谈恋爱"又不放手','不主动规划未来','你们的关系在他的描述中永远是"朋友""关系挺好的"'] },
+    { cat: '情绪操控型', list: ['表达不满反让你觉得是你的错','忽冷忽热极端切换','用沉默/消失来惩罚你','想离开时变好一旦留下又恢复','总是你在道歉','你不敢在他面前表达真实情绪，因为怕他不高兴'] },
+    { cat: '时间消耗型', list: ['只在深夜找你','只在他无聊时出现','见面永远是他方便的时间','从不为你调整计划','朋友圈更勤但回消息慢','每次快要有进展的时候就突然"忙了"'] },
+    { cat: '边界侵犯型', list: ['查看你的手机/社交媒体/聊天记录','在你明确拒绝后依然反复施压','贬低你的外表、能力或社交圈','在你和朋友/家人面前表现出不同的面孔','让你逐渐远离自己的社交圈','用"我是为你好"来合理化控制行为'] },
+    { cat: '隐性消耗型', list: ['你发现自己在这段关系中变得不像自己了','你开始怀疑自己的判断力（"也许真的是我想多了"）','你花大量时间分析他的行为而不是享受关系本身','你的朋友已经听你说过不止一次"他又……"','你的睡眠/食欲/工作状态因为这段关系受到影响','你开始觉得"有人喜欢我就不错了"——但在认识他之前你不是这样的'] }
+];
+
+const PLAN30 = [
+    // Week 1：看见
+    { day: 'Day 1', title: '情绪审计', content: '写下过去一周情绪最高和最低的时刻。标记哪些因为"他"触发。如果超过50%——你的情绪主权已经转移了。', week: 'Week 1：看见', type: 'normal' },
+    { day: 'Day 2', title: '行为清单', content: '列出你为这段关系做过的所有"额外的事"：为了回他消息推掉朋友的约、为了见他改变计划、为了他改变穿衣风格。看看清单有多长。', week: 'Week 1：看见', type: 'normal' },
+    { day: 'Day 3', title: '对照实验', content: '列出"他为你做过的事"（必须是具体行为，不能是"他让我感觉很好"）。跟你的行为清单比较。', week: 'Week 1：看见', type: 'normal' },
+    { day: 'Day 4', title: '边界回忆', content: '列出你为这段关系牺牲的3个边界。比如：以前从不秒回任何人，但对他你会。', week: 'Week 1：看见', type: 'normal' },
+    { day: 'Day 5', title: '社交权重扫描', content: '列出最近一个月联系最频繁的5个人。他排第几？闺蜜排第几？', week: 'Week 1：看见', type: 'normal' },
+    { day: 'Day 6', title: '手机实验', content: '取消他的聊天置顶，关掉通知。记录你今天看了几次手机。', week: 'Week 1：看见', type: 'normal' },
+    { day: 'Day 7', title: '复盘', content: '回看这一周的记录，用一句话总结你发现了什么。', week: 'Week 1：看见', type: 'review' },
+    
+    // Week 2：收回
+    { day: 'Day 8', title: '给未来写信', content: '给6个月后的自己写一封信：告诉未来的自己你现在的状态、纠结和害怕。', week: 'Week 2：收回', type: 'normal' },
+    { day: 'Day 9', title: '回到你的事', content: '今天做一件你因为暧昧而推迟/放弃的事。', week: 'Week 2：收回', type: 'normal' },
+    { day: 'Day 10', title: '延迟回复训练', content: '他发消息后等30分钟再回。观察焦虑感是否还在。', week: 'Week 2：收回', type: 'normal' },
+    { day: 'Day 11', title: '朋友之夜', content: '约你因为暧昧而疏远的朋友。整晚不许聊他。', week: 'Week 2：收回', type: 'normal' },
+    { day: 'Day 12', title: '独处时间', content: '给自己2小时完全独处，不看手机、不社交、不分析他。', week: 'Week 2：收回', type: 'normal' },
+    { day: 'Day 13', title: '价值观重访', content: '写下你人生中最重要的5件事。"恋爱"排第几？', week: 'Week 2：收回', type: 'normal' },
+    { day: 'Day 14', title: '复盘', content: '跟Week 1对比，焦虑感降低了吗？', week: 'Week 2：收回', type: 'review' },
+    
+    // Week 3：重建
+    { day: 'Day 15', title: '删除截图', content: '删掉手机里保存的聊天截图（不是聊天记录，是你反复翻看的截图）。', week: 'Week 3：重建', type: 'normal' },
+    { day: 'Day 16', title: '技能投资', content: '花1小时学一个跟他完全无关的新东西。', week: 'Week 3：重建', type: 'normal' },
+    { day: 'Day 17', title: '身体信号', content: '去运动。跑步、游泳、跳舞——任何让身体感到活着的事。', week: 'Week 3：重建', type: 'normal' },
+    { day: 'Day 18', title: '感恩清单', content: '写下5个你现在生活中值得感恩的事（跟他无关的）。', week: 'Week 3：重建', type: 'normal' },
+    { day: 'Day 19', title: '未来画面', content: '写下"理想的一年后我的生活"。他出现了吗？', week: 'Week 3：重建', type: 'normal' },
+    { day: 'Day 20', title: '关系清算', content: '回答"如果他明天消失，我的生活会少掉什么？"列出具体的东西，看看哪些你自己也能获得。', week: 'Week 3：重建', type: 'normal' },
+    { day: 'Day 21', title: '复盘', content: '你对这段关系的看法跟21天前还一样吗？', week: 'Week 3：重建', type: 'review' },
+    
+    // Week 4：决策
+    { day: 'Day 22', title: '冷静回看', content: '重新看测试结果，用"事实"而不是"希望"去解读。', week: 'Week 4：决策', type: 'normal' },
+    { day: 'Day 23', title: '第三方校准', content: '把测试结果发给最信任的朋友，只听她的判断，不辩解。', week: 'Week 4：决策', type: 'normal' },
+    { day: 'Day 24', title: '底线确认', content: '写下你在关系中绝对不能接受的3件事，对照这段暧昧。', week: 'Week 4：决策', type: 'normal' },
+    { day: 'Day 25', title: '成本核算', content: '算一笔账——这段暧昧花了你多少小时（每天想他的时间×天数）？', week: 'Week 4：决策', type: 'normal' },
+    { day: 'Day 26', title: '最坏演练', content: '想象最坏的结果——他不喜欢你。然后发现你还活着，朋友还在，工作还在。', week: 'Week 4：决策', type: 'normal' },
+    { day: 'Day 27', title: '最好演练', content: '想象最好的结果——你们在一起了。然后问自己：他现在不做的事，在一起后就会做吗？', week: 'Week 4：决策', type: 'normal' },
+    { day: 'Day 28', title: '做出决定', content: '推进、维持、还是撤退？选一个，承诺自己不再反复。', week: 'Week 4：决策', type: 'decision' },
+    { day: 'Day 29', title: '执行第一步', content: '不管选了什么，今天执行第一步。', week: 'Week 4：决策', type: 'decision' },
+    { day: 'Day 30', title: '重新测试', content: '回到测试重做一次，用事实回答，对比两次分数。', week: 'Week 4：决策', type: 'decision' }
+];
+
+// --- 逻辑引擎 ---
+let answers = {}, curP = 1, score = 0, currentSKey = 'A';
+const $ = s => document.querySelector(s);
+
+function init() {
+    // 渲染误区
+    $('#biasesContainer').innerHTML = MISCONCEPTIONS.map(b => `
+        <div class="card">
+            <p class="font-display" style="color:var(--bordeaux); margin-bottom:2vw; font-size: 5vw;">${b.t}</p>
+            <p style="font-size:3.8vw; text-align:justify;">${b.c}</p>
+        </div>`).join('');
+    
+    // 渲染题目
+    let qH = '';
+    QUESTIONS.forEach((q, i) => {
+        let pIdx = Math.floor(i/5) + 3;
+        if(i%5 === 0) qH += `<div class="page" id="p${pIdx}" data-bg="bg-gray"><h2 class="title-huge" style="font-size:8vw;">Dim 0${pIdx-2}.</h2><div class="tag">${q.dim}扫描</div>`;
+        qH += `<div style="margin-bottom:10vw;"><p style="font-weight:900; font-size:4.8vw; margin-bottom:4vw;">${i+1}. ${q.q}</p>`;
+        q.o.forEach((o,oi) => { qH += `<div class="opt" onclick="sel(${i},${oi},this)">${o}</div>`; });
+        qH += `</div>`;
+        if(i%5 === 4) qH += `<button class="btn" id="btn-p${pIdx}" disabled onclick="next(${pIdx+1})">PROCEED</button></div>`;
+    });
+    $('#qZone').innerHTML = qH;
+
+    // 渲染红旗
+    $('#flagZone').innerHTML = RED_FLAGS.map((cat, ci) => `
+        <div class="accordion-item">
+            <div class="acc-header" onclick="this.parentElement.classList.toggle('open')"><span>【${cat.cat}】</span></div>
+            <div class="acc-content">
+                ${cat.list.map(f => `<div class="check-item" onclick="this.classList.toggle('active'); calcFlags()"><div class="check-box"></div><p style="font-size:3.8vw; font-weight:bold;">${f}</p></div>`).join('')}
+            </div>
+        </div>`).join('');
+
+    // 渲染30天
+    // 按周分组渲染30天计划
+    let planHtml = '';
+    let currentWeek = '';
+    
+    PLAN30.forEach((item, index) => {
+        // 每周开始添加周标题
+        if (item.week !== currentWeek) {
+            planHtml += `<h3 class="font-display" style="font-size: 7vw; border-bottom: 2.5px solid #fff; padding-bottom: 2vw; margin-bottom: 6vw; margin-top: 8vw; color: var(--bordeaux);">${item.week}</h3>`;
+            planHtml += `<div class="timeline">`;
+            currentWeek = item.week;
+        }
+        
+        // 根据任务类型选择卡片样式
+        let cardClass = '';
+        if (item.type === 'review') {
+            cardClass = 'card-success';
+        } else if (item.type === 'decision') {
+            cardClass = 'card-warning';
+        } else {
+            cardClass = 'card';
+        }
+        
+        planHtml += `
+            <div class="tl-item">
+                <span class="tl-day">${item.day}</span>
+                <div class="${cardClass}" style="background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2);">
+                    <p style="color: var(--bordeaux); font-weight: 900; margin-bottom: 2vw; font-size: 4.2vw;">${item.title}</p>
+                    <p style="font-size: 3.8vw; line-height: 1.6; opacity: 0.9;">${item.content}</p>
+                </div>
+            </div>
+        `;
+        
+        // 每周结束关闭时间线
+        if (index < PLAN30.length - 1 && PLAN30[index + 1].week !== currentWeek) {
+            planHtml += `</div>`;
+        }
+    });
+    
+    // 关闭最后一个时间线
+    planHtml += `</div>`;
+    
+    // 添加结束语
+    planHtml += `
+        <div class="card" style="background: var(--bordeaux); color: #fff; margin-top: 10vw; padding: 6vw;">
+            <p style="font-size: 4.5vw; font-weight: 900; line-height: 1.6; text-align: center;">
+                不管你在这30天里做了什么决定，你已经完成了最重要的事情：你把注意力从"他怎么想"转移到了"我怎么想"。你的价值从来不取决于某个人是否选择你。
+            </p>
+        </div>
+    `;
+    
+    $('#plan30Zone').innerHTML = planHtml;
+}
+
+function sel(qi, oi, el) {
+    answers[qi] = oi + 1;
+    [...el.parentElement.children].forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+    let pIdx = Math.floor(qi/5) + 3;
+    let done = true;
+    for(let j=0; j<5; j++) { if(!answers[(pIdx-3)*5 + j]) done = false; }
+    if(done) $(`#btn-p${pIdx}`).disabled = false;
+}
+
+function next(n) {
+    if(n === 8) { setTimeout(showResult, 2000); }
+    if(n === 15) { setTimeout(drawRadar, 600); }
+    const pages = document.querySelectorAll('.page');
+    pages.forEach(p => p.classList.remove('active'));
+    const nextP = $(`#p${n}`);
+    nextP.classList.add('active');
+    document.body.className = nextP.dataset.bg;
+    $('#progressBar').style.width = (n/15)*100 + '%';
+    window.scrollTo(0,0);
+}
+
+function showResult() {
+    score = Object.values(answers).reduce((a,b)=>a+b, 0);
+    currentSKey = score <= 40 ? 'A' : score <= 60 ? 'B' : score <= 80 ? 'C' : 'D';
+    const s = STAGES[currentSKey];
+    next(9);
+    animateScore($('#scoreNum'), 0, score, 1500);
+    $('#stageName').textContent = s.name;
+    $('#scoreRange').textContent = `[${s.range}/ 100]`;
+    $('#stageQuote').textContent = s.quote;
+    
+    let bH = '';
+    const labels = ['互动频率','话题深度','身体语言','排他性层','未来投射'];
+    for(let i=0; i<5; i++) {
+        let sD = 0; for(let j=0; j<5; j++) sD += answers[i*5+j];
+        bH += `<div style="margin-bottom:4vw;"><div style="display:flex; justify-content:space-between; font-size:3vw; font-weight:bold; margin-bottom:1vw;"><span>${labels[i]}</span><span>${sD}/20</span></div><div style="height:2px; background:rgba(255,255,255,0.1);"><div style="height:100%; background:var(--bordeaux); width:${(sD/20)*100}%"></div></div></div>`;
+    }
+    $('#dimBars').innerHTML = bH;
+    setTimeout(() => $('#quoteCard').classList.add('show'), 500);
+
+    // 预填充
+    let realityHtml = `
+        <div class="card" style="border-left: 6px solid var(--bordeaux);">
+            <p class="tag" style="background:var(--bordeaux)">📍 现状诊断</p>
+            <p style="font-weight:900; font-size:4.2vw; margin-top:2vw; line-height: 1.8;">${s.loc}</p>
+        </div>
+        <div style="width:30%;height:2px;background:var(--bordeaux);margin:12vw auto;opacity:0.3;"></div>
+        <div class="card" style="background:#111; color:#eee;">
+            <p class="tag">🔬 深层解读</p>
+            <ul style="list-style:none; margin-top:4vw;">
+                ${s.analysis.map(a => {
+                    let parts = a.split('：');
+                    if(parts.length > 1) return `<li style="margin-bottom:5vw; border-bottom:1px solid #222; padding-bottom:3vw; font-size:3.8vw;"><strong style="color:var(--bordeaux);">${parts[0]}：</strong><span style="font-size:3.4vw;opacity:0.7;">${parts[1]}</span></li>`;
+                    return `<li style="margin-bottom:5vw; border-bottom:1px solid #222; padding-bottom:3vw; font-weight:bold;">• ${a}</li>`;
+                }).join('')}
+            </ul>
+            <p style="color:var(--bordeaux); font-weight:bold; font-size:3.5vw; margin-top:4vw;">🎯 关键信号：<br><span style="color:#ccc; font-weight:normal;">${s.signals}</span></p>
+        </div>
+    `;
+    if(s.shelfLife) {
+        realityHtml += `
+        <div style="width:30%;height:2px;background:var(--bordeaux);margin:12vw auto;opacity:0.3;"></div>
+        <div class="card" style="background: var(--warning-bg); border: none;">
+            <p class="tag" style="background:var(--ink)">⏳ 阶段保质期</p>
+            <p style="font-size:3.8vw; font-weight:bold; margin-top:2vw;">${s.shelfLife}</p>
+        </div>`;
+    }
+    if(s.gift) {
+        realityHtml += `
+        <div style="width:30%;height:2px;background:var(--bordeaux);margin:12vw auto;opacity:0.3;"></div>
+        <div class="card" style="background: #FFF8E1; border: none; margin-top: 4vw;">
+            <p class="tag" style="background:#F57F17; color:#fff;">💝 确认期的礼物</p>
+            <p style="font-size:3.8vw; font-weight:bold; margin-top:2vw; color:#3E2723; line-height:1.6;">${s.gift}</p>
+        </div>`;
+    }
+    if(s.criticalWarnings) {
+        realityHtml += `
+        <div style="width:30%;height:2px;background:var(--bordeaux);margin:12vw auto;opacity:0.3;"></div>
+        <div class="card" style="background: #FFF3F3; border-left: 4px solid #D32F2F; margin-top: 4vw;">
+            <p class="tag" style="background:#D32F2F">🚨 3个危险信号</p>
+            <ul style="list-style:none; margin-top:4vw; font-size: 3.8vw; font-weight: bold; color: #D32F2F;">
+                ${s.criticalWarnings.map(w => `<li style="margin-bottom:3vw;">• ${w}</li>`).join('')}
+            </ul>
+        </div>`;
+    }
+    $('#realityContent').innerHTML = realityHtml;
+
+    $('#checkItems').innerHTML = s.checklist.map(c => `<div class="check-item" onclick="this.classList.toggle('active'); calcCheck()"><div class="check-box"></div><p style="font-size:4.2vw; font-weight:bold;">${c}</p></div>`).join('');
+    
+    $('#actionHeader').innerHTML = `<div class="card" style="background:var(--ink); color:#fff;"><p class="tag" style="background:var(--bordeaux)">🎯 核心原则</p><p style="font-size:4.5vw; font-weight:900; margin-top:2vw;">${s.guide}</p></div>`;
+    
+    let actionHtml = '';
+    if (s.route14Days) {
+        let rTitle = s.routeTitle || '⏱ 14天升温路线';
+        actionHtml += `<h3 class="font-display" style="font-size: 7vw; border-bottom: 2.5px solid #111; padding-bottom: 2vw; margin-bottom: 6vw; margin-top: 8vw;">${rTitle}</h3>`;
+        actionHtml += `<div class="timeline">` + s.route14Days.map(r => `
+            <div class="tl-item">
+                <span class="tl-day">${r.day}</span>
+                <p style="font-size:3.8vw; font-weight:bold;">${r.desc}</p>
+            </div>
+        `).join('') + `</div>`;
+    }
+    
+    // 显示本阶段专属话术
+    if (s.actionTemplates) {
+        actionHtml += `<h3 class="font-display" style="font-size: 7vw; border-bottom: 2.5px solid #111; padding-bottom: 2vw; margin-bottom: 6vw; margin-top: 8vw;">💬 本阶段专属话术</h3>`;
+        actionHtml += s.actionTemplates.map(t => `
+            <div class="card" style="padding: 4vw; margin-bottom: 3vw;">
+                <span class="tag" style="background: #666;">${t.label}</span>
+                <p class="font-spoken" style="font-size:4vw; font-weight:bold; margin-top:2vw;">${t.text}</p>
+            </div>
+        `).join('');
+    }
+    
+    // 所有阶段都显示12个场景对话
+    actionHtml += `<h3 class="font-display" style="font-size: 7vw; border-bottom: 2.5px solid #111; padding-bottom: 2vw; margin-bottom: 6vw; margin-top: 8vw;">💬 12个高频场景对话模板 —— 根据场景点击展开</h3>
+        <p style="font-size: 3.5vw; font-weight: bold; opacity: 0.6; margin-bottom: 6vw;">根据场景点击展开对应话术：</p>`;
+    actionHtml += SCENARIOS.map((sc, i) => `
+        <div class="accordion-item">
+            <div class="acc-header" onclick="this.parentElement.classList.toggle('open')"><span>场景 ${i+1}：${sc.s}</span></div>
+            <div class="acc-content">
+                <p style="font-size:3.2vw; opacity:0.6; margin-bottom:4vw;">${sc.g}</p>
+                ${sc.t.map(tone => `<div class="tone-block"><span class="tone-tag">${tone.l}</span><p class="font-spoken" style="font-size:4vw; font-weight:bold;">${tone.c}</p></div>`).join('')}
+            </div>
+        </div>`).join('');
+
+    if (s.minefields) {
+        let mTitle = s.minefieldsTitle || '⚠️ 避雷区';
+        actionHtml += `<h3 class="font-display" style="font-size: 7vw; border-bottom: 2.5px solid #111; padding-bottom: 2vw; margin-bottom: 4vw; margin-top: 8vw;">${mTitle}</h3>`;
+        actionHtml += `<div class="card-warning"><ul style="padding-left: 4vw; font-size: 3.5vw; font-weight: bold; color: #D32F2F;">` + s.minefields.map(m => `<li style="margin-bottom: 2vw;">${m}</li>`).join('') + `</ul></div>`;
+    }
+
+    if (s.progressionSignals) {
+        actionHtml += `<h3 class="font-display" style="font-size: 7vw; border-bottom: 2.5px solid #111; padding-bottom: 2vw; margin-bottom: 4vw; margin-top: 8vw;">📡 进阶信号</h3>`;
+        actionHtml += `<div class="card-success"><ul style="list-style:none; font-size: 3.5vw; font-weight: bold; color: #2E7D32;">` + s.progressionSignals.map(p => `<li style="margin-bottom: 2vw;">✓ ${p}</li>`).join('') + `</ul></div>`;
+    }
+
+    if (s.stopLossSignals) {
+        actionHtml += `<h3 class="font-display" style="font-size: 7vw; border-bottom: 2.5px solid #111; padding-bottom: 2vw; margin-bottom: 4vw; margin-top: 8vw;">🚨 危险信号（该止损了）</h3>`;
+        actionHtml += `<div class="card-warning"><ul style="list-style:none; font-size: 3.5vw; font-weight: bold; color: #D32F2F;">` + s.stopLossSignals.map(p => `<li style="margin-bottom: 2vw;">✗ ${p}</li>`).join('') + `</ul></div>`;
+    }
+    
+    if (s.congrats) {
+        actionHtml += `<h3 class="font-display" style="font-size: 7vw; border-bottom: 2.5px solid #111; padding-bottom: 2vw; margin-bottom: 4vw; margin-top: 8vw;">🎉 恭喜你走到了这一步</h3>`;
+        actionHtml += `<div class="card" style="background: linear-gradient(135deg, #FFF9C4, #FFECB3); border: none; text-align: center; padding: 6vw 4vw;">
+            <p style="font-size: 4vw; font-weight: bold; color: #E65100; line-height: 1.8;">${s.congrats}</p>
+        </div>`;
+    }
+    
+    $('#scenariosZone').innerHTML = actionHtml;
+
+    $('#sisTalkContent').innerHTML = s.sis.replace(/\n\n/g, '<br><br>');
+    $('#reflectList').innerHTML = s.reflect.map(r => {
+        if (typeof r === 'string') {
+            return `<div class="card" style="margin-bottom:4vw;"><p style="font-weight:900; font-size:4.2vw;">${r}</p></div>`;
+        } else {
+            let ans = r.a.replace(/\*\*(.*?)\*\*/g, '<span class="highlight-line">$1</span>');
+            return `
+            <div class="card" style="margin-bottom:6vw;">
+                <p style="font-weight:900; font-size:4.5vw; color:var(--bordeaux); margin-bottom:3vw;">${r.q}</p>
+                <p style="font-size:3.8vw; line-height:1.8; opacity:0.8;">${ans}</p>
+            </div>`;
+        }
+    }).join('');
+
+    $('#finalStageTitle').textContent = s.name;
+    $('#finalQuoteText').textContent = s.quote;
+    $('#finalDate').textContent = new Date().toLocaleDateString();
+    
+    // 生成档案编号
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const random = Math.floor(1000 + Math.random() * 9000); // 4位随机数
+    const finalId = `#RA-${year}-${month}${day}-${random}`;
+    $('#finalId').textContent = finalId;
+
+    // 计算维度失衡
+    let dimScores = [];
+    for(let i=0; i<5; i++) {
+        let sD = 0; for(let j=0; j<5; j++) sD += answers[i*5+j];
+        dimScores.push(sD);
+    }
+    let maxDim = Math.max(...dimScores);
+    let minDim = Math.min(...dimScores);
+    
+    let imbKey = 'balanced';
+    if (maxDim - minDim > 10) {
+        let maxIdx = dimScores.indexOf(maxDim);
+        if (maxIdx === 2) imbKey = 'physical';
+        else if (maxIdx === 1) imbKey = 'mental';
+        else imbKey = 'emotional';
+    }
+    
+    const imb = IMBALANCES[imbKey];
+    
+    let stampText = imbKey === 'balanced' ? 'STRUCTURE AUDIT: BALANCED' : 'STRUCTURE AUDIT: ABNORMAL';
+    let stampColor = imbKey === 'balanced' ? '#4A90E2' : 'var(--bordeaux)';
+    let stampBg = imbKey === 'balanced' ? 'rgba(74, 144, 226, 0.1)' : 'rgba(186, 45, 45, 0.1)';
+
+    let imbHtml = `
+        <div style="position: relative; margin-top: 8vw; margin-bottom: 8vw;">
+            <div style="position: absolute; top: -4vw; left: 0; background: ${stampBg}; color: ${stampColor}; padding: 1vw 3vw; font-family: 'JetBrains Mono'; font-size: 3.5vw; font-weight: bold; border: 1px solid ${stampColor}; transform: rotate(-2deg); z-index: 10;">${stampText}</div>
+            <h3 class="font-display" style="font-size: 8vw; border-bottom: 2.5px solid #111; padding-bottom: 4vw; padding-top: 6vw;">专项结构审计</h3>
+        </div>
+        <div class="card" style="background: #f8f9fa; border-left: 6px solid ${stampColor}; box-shadow: 0 10px 30px rgba(0,0,0,0.05);">
+            <p style="font-size: 7vw; font-weight: 900; margin-bottom: 2vw; color: #111;">${imb.icon} ${imb.title}</p>
+            <p style="font-size: 4vw; font-weight: bold; color: ${stampColor}; margin-bottom: 4vw;">诊断：${imb.diag}</p>
+    `;
+    
+    if (imb.eval) {
+        imbHtml += `<p style="font-size: 4vw; margin-bottom: 4vw; line-height: 1.6; color: #333;">${imb.eval}</p>`;
+    }
+
+    if (imb.manifest) {
+        imbHtml += `<p style="font-size: 4.2vw; font-weight: 900; margin-bottom: 3vw; color: #111;">${imb.manifestTitle || '具体表现：'}</p>
+        <ul style="list-style: none; padding-left: 0; margin-bottom: 6vw;">
+            ${imb.manifest.map(m => `<li style="font-size: 3.8vw; margin-bottom: 3vw; padding-left: 5vw; position: relative; color: #444; line-height: 1.5;"><span style="position: absolute; left: 0; color: ${stampColor}; font-weight: bold;">•</span>${m}</li>`).join('')}
+        </ul>`;
+    }
+
+    if (imb.risk) {
+        let riskBg = imbKey === 'balanced' ? '#4A90E2' : '#8B0000';
+        imbHtml += `<div style="background: ${riskBg}; color: #F5F5DC; padding: 5vw; border-radius: 8px; margin-bottom: 6vw;">
+            <p style="font-size: 4.2vw; font-weight: 900; margin-bottom: 3vw;">⚠️ 风险预警</p>
+            <p style="font-size: 3.8vw; line-height: 1.6;">${imb.risk}</p>
+        </div>`;
+    }
+
+    if (imb.plan) {
+        imbHtml += `<p style="font-size: 4.5vw; font-weight: 900; margin-bottom: 4vw; color: #111;">${imb.planTitle}</p>`;
+        imbHtml += `<div class="timeline">` + imb.plan.map(p => `
+            <div class="tl-item">
+                <span class="tl-day">${p.d}</span>
+                <p style="font-size:3.8vw; font-weight:bold;">${p.c}</p>
+            </div>
+        `).join('') + `</div>`;
+    }
+
+    imbHtml += `</div>`;
+    $('#imbSpecial').innerHTML = imbHtml;
+}
+
+// 检查清单计算
+function calcCheck() {
+    const items = document.querySelectorAll('#checkItems .check-item.active');
+    const count = items.length;
+    const s = STAGES[currentSKey];
+    let msg = '';
+    let cardClass = '';
+    
+    if (count <= 2) {
+        msg = s.checkResult.low;
+        cardClass = 'card-success';
+    } else if (count <= 4) {
+        msg = s.checkResult.mid;
+        cardClass = 'card';
+    } else {
+        msg = s.checkResult.high;
+        cardClass = 'card-warning';
+    }
+    
+    // 为中等数量添加黄色左边框
+    let borderStyle = '';
+    if (count <= 2) {
+        borderStyle = 'border-left: 4px solid #388E3C;';
+    } else if (count <= 4) {
+        borderStyle = 'border-left: 4px solid #FFC107;';
+    } else {
+        borderStyle = 'border-left: 4px solid #D32F2F;';
+    }
+    
+    $('#checkFeedback').innerHTML = `
+        <div class="${cardClass}" style="${borderStyle}">
+            <p style="font-size:4vw; font-weight:bold; color:var(--bordeaux);">${msg}</p>
+        </div>
+    `;
+}
+
+// 红旗计算
+function calcFlags() {
+    const items = document.querySelectorAll('#flagZone .check-item.active');
+    const count = items.length;
+    let msg = '';
+    let bg = '';
+    if (count <= 5) {
+        msg = '🟢 低风险。少量红旗可能是误解或个别事件，保持观察即可。';
+        bg = 'rgba(56, 142, 60, 0.1)';
+    } else if (count <= 12) {
+        msg = '🟡 中度预警。你正在经历的并非"正常的暧昧不确定性"——这些模式如果持续，会系统性地损害你的自我认知和情感健康。建议执行30天主权重建计划。';
+        bg = 'rgba(255, 193, 7, 0.1)';
+    } else if (count <= 20) {
+        msg = '🟠 高度预警。这段关系中存在明确的不健康模式。不管你们处于哪个"阶段"，分数已经不重要了——你需要优先保护自己。建议与信任的朋友深谈，或寻求专业心理咨询。';
+        bg = 'rgba(255, 152, 0, 0.1)';
+    } else {
+        msg = '🔴 危险区。这不是暧昧，这是一段正在伤害你的关系。请认真考虑离开。你值得被善待——不是偶尔被善待，是一直被善待。';
+        bg = 'rgba(211, 47, 47, 0.1)';
+    }
+    $('#flagResult').innerHTML = `<p style="font-size:4vw; font-weight:bold;">${msg}</p>`;
+    $('#flagResult').style.background = bg;
+}
+
+// 分数动画
+function animateScore(el, start, end, duration) {
+    const startTime = Date.now();
+    function update() {
+        const elapsed = Date.now() - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const easeProgress = 1 - Math.pow(1 - progress, 3);
+        const current = Math.round(start + (end - start) * easeProgress);
+        el.textContent = current.toString().padStart(2, '0');
+        if (progress < 1) requestAnimationFrame(update);
+    }
+    update();
+}
+
+// 雷达图绘制（带动画）- 响应式适配
+function drawRadar() {
+    const canvas = document.getElementById('radarChart');
+    if (!canvas) return;
+    
+    // 根据屏幕尺寸调整 canvas 大小
+    const isMobile = window.innerWidth <= 480;
+    const canvasSize = isMobile ? 300 : 400;
+    canvas.width = canvasSize;
+    canvas.height = canvasSize;
+    canvas.style.width = canvasSize + 'px';
+    canvas.style.height = canvasSize + 'px';
+    
+    const ctx = canvas.getContext('2d');
+    const centerX = canvas.width / 2;
+    const centerY = canvas.height / 2;
+    const radius = isMobile ? 100 : 140;
+    const labels = ['互动频率','话题深度','身体语言','排他性层','未来投射'];
+    const angles = [0, Math.PI * 0.4, Math.PI * 0.8, Math.PI * 1.2, Math.PI * 1.6];
+    
+    // 计算维度分数
+    let dimScores = [];
+    for(let i=0; i<5; i++) {
+        let sD = 0;
+        for(let j=0; j<5; j++) sD += answers[i*5+j] || 0;
+        dimScores.push(sD);
+    }
+    
+    // 动画绘制
+    let progress = 0;
+    const duration = 1500;
+    const startTime = Date.now();
+    
+    function animate() {
+        const elapsed = Date.now() - startTime;
+        progress = Math.min(elapsed / duration, 1);
+        progress = 1 - Math.pow(1 - progress, 3); // ease-out
+        
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // 绘制网格
+        ctx.strokeStyle = '#EAE6E1';
+        ctx.lineWidth = 1;
+        
+        // 同心圆
+        for (let i = 1; i <= 4; i++) {
+            const r = radius * (i / 4);
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, r, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+        
+        // 轴线
+        for (let i = 0; i < 5; i++) {
+            const angle = angles[i];
+            ctx.beginPath();
+            ctx.moveTo(centerX, centerY);
+            ctx.lineTo(centerX + Math.cos(angle) * radius, centerY + Math.sin(angle) * radius);
+            ctx.stroke();
+        }
+        
+        // 标签
+        ctx.fillStyle = '#918274';
+        ctx.font = isMobile ? '10px sans-serif' : '12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        labels.forEach((label, i) => {
+            const angle = angles[i];
+            const labelRadius = radius + (isMobile ? 18 : 24);
+            const x = centerX + Math.cos(angle) * labelRadius;
+            const y = centerY + Math.sin(angle) * labelRadius;
+            ctx.fillText(label, x, y);
+        });
+        
+        // 数据多边形
+        ctx.beginPath();
+        for (let i = 0; i < 5; i++) {
+            const angle = angles[i];
+            const score = dimScores[i] / 20;
+            const r = radius * score * progress;
+            const x = centerX + Math.cos(angle) * r;
+            const y = centerY + Math.sin(angle) * r;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(107, 123, 110, 0.4)';
+        ctx.fill();
+        ctx.strokeStyle = '#6B7B6E';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        
+        // 数据点
+        for (let i = 0; i < 5; i++) {
+            const angle = angles[i];
+            const score = dimScores[i] / 20;
+            const r = radius * score * progress;
+            const x = centerX + Math.cos(angle) * r;
+            const y = centerY + Math.sin(angle) * r;
+            ctx.beginPath();
+            ctx.arc(x, y, isMobile ? 3 : 4, 0, Math.PI * 2);
+            ctx.fillStyle = '#6B7B6E';
+            ctx.fill();
+        }
+        
+        if (progress < 1) requestAnimationFrame(animate);
+    }
+    
+    animate();
+    
+    // 添加低分维度提示
+    setTimeout(() => {
+        const radarWarning = document.getElementById('radarWarning');
+        if (!radarWarning) return;
+        
+        // 计算最低分维度
+        let minScore = Math.min(...dimScores);
+        let minIndex = dimScores.indexOf(minScore);
+        const labels = ['互动频率','话题深度','身体语言','排他性层','未来投射'];
+        const warnings = [
+            '互动频率处于低位。没有接触就没有化学反应。',
+            '对话还停留在表面。深度连接需要脆弱性的交换。',
+            '身体层面信号几乎为零。对方可能在刻意保持物理距离。',
+            '你在对方心中的特殊性还不明确。先确认你是否被差异化对待。',
+            '几乎没有关于未来的想象。至少有一方还没把对方纳入长期考量。'
+        ];
+        
+        if (minScore <= 8) {
+            radarWarning.innerHTML = `
+                <div class="card-warning">
+                    <p style="font-size: 3.8vw; font-weight: bold; color: #D32F2F;">⚠️ 维度警告：${labels[minIndex]}</p>
+                    <p style="font-size: 3.5vw; line-height: 1.6; color: #333;">${warnings[minIndex]}</p>
+                </div>
+            `;
+        } else {
+            radarWarning.innerHTML = '';
+        }
+    }, 1600);
+}
+
+// 打字机效果
+function typeWriter(element, text, speed = 30) {
+    let i = 0;
+    element.textContent = '';
+    function type() {
+        if (i < text.length) {
+            element.textContent += text.charAt(i);
+            i++;
+            setTimeout(type, speed);
+        }
+    }
+    type();
+}
+
+// 初始化
+init();
+</script>
+</body>
+</html>
