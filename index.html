@@ -113,6 +113,54 @@
         
         .card-warning { background: #FFF3F3; border-left: 4px solid #D32F2F; padding: 4vw; margin-bottom: 4vw; border-radius: 0 4px 4px 0; }
         .card-success { background: #F1F8E9; border-left: 4px solid #388E3C; padding: 4vw; margin-bottom: 4vw; border-radius: 0 4px 4px 0; }
+        
+        /* 返回按钮样式 */
+        .back-btn {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: rgba(0,0,0,0.5);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            font-size: 24px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+        
+        .back-btn:hover {
+            background: rgba(0,0,0,0.7);
+            transform: scale(1.1);
+        }
+        
+        /* 响应式设计 */
+        @media screen and (max-width: 480px) {
+            .back-btn {
+                width: 40px;
+                height: 40px;
+                font-size: 20px;
+                top: 15px;
+                left: 15px;
+            }
+        }
+        
+        /* 电脑端返回按钮 */
+        @media screen and (min-width: 769px) {
+            .back-btn {
+                top: 30px;
+                left: 30px;
+                width: 55px;
+                height: 55px;
+                font-size: 26px;
+            }
+        }
 
         /* ==================== 响应式适配 ==================== */
         /* 电脑端 (> 768px) */
@@ -778,6 +826,39 @@ function init() {
     `;
     
     $('#plan30Zone').innerHTML = planHtml;
+    
+    // 添加返回按钮
+    addBackButtons();
+}
+
+// 添加返回按钮
+function addBackButtons() {
+    // 为每个结果页面添加返回按钮
+    const resultPages = ['p9', 'p10', 'p11', 'p12', 'p13', 'p14', 'p15'];
+    resultPages.forEach(pageId => {
+        const page = document.getElementById(pageId);
+        if (page) {
+            // 检查是否已经有返回按钮
+            if (!page.querySelector('.back-btn')) {
+                // 创建返回按钮
+                const backButton = document.createElement('button');
+                backButton.className = 'btn back-btn';
+                backButton.innerHTML = '←';
+                backButton.onclick = () => {
+                    // 获取当前页面编号
+                    const currentPageNum = parseInt(pageId.replace('p', ''));
+                    if (currentPageNum > 9) {
+                        // 结果页面之间的导航
+                        next(currentPageNum - 1);
+                    } else {
+                        // 从结果页返回答题页
+                        next(8); // 加载页面
+                    }
+                };
+                page.appendChild(backButton);
+            }
+        }
+    });
 }
 
 function sel(qi, oi, el) {
